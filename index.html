@@ -140,7 +140,13 @@ header{padding-bottom:4px}
 #voice{width:42px;height:42px;border:1px solid #333;background:#171717;color:#fff;border-radius:13px;font-size:18px}
 #voice.listening{background:#b51f2b;border-color:#f44}
 #files{display:none}
-#fileNames{display:none;width:100%;color:#aaa;font-size:12px;padding:0 8px;overflow-wrap:anywhere}
+#fileNames{display:none;width:100%;flex-wrap:wrap;gap:8px;padding:4px 2px 2px;overflow:visible}
+.fileCard{display:flex;align-items:center;gap:9px;min-width:0;max-width:100%;padding:8px 10px;border:1px solid #343434;border-radius:12px;background:linear-gradient(135deg,#18263b,#101010 70%);box-shadow:inset 3px 0 #2585ff}
+.fileIcon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:#203d63;color:#b9d9ff;font-size:19px;font-weight:800}
+.fileMeta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.fileName{max-width:min(58vw,300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:12px;font-weight:700}
+.fileSize{color:#9299a5;font-size:10px}
+.fileRemove{width:25px;height:25px;flex:none;border:0;border-radius:50%;background:#352126;color:#ff9a9a;font-size:17px;cursor:pointer}
 #modelPick{flex:0 1 116px;width:116px;min-width:76px;max-width:116px;height:42px;background:#171717;color:#e8e8e8;border:1px solid #333;border-radius:12px;padding:0 7px;font-size:11px;outline:none}
 .bar{gap:7px}
 .bar input{flex:1 1 90px}
@@ -570,10 +576,34 @@ $('#voice').onclick=()=>{
 };
 
 /* ---------- прикрепление файлов ---------- */
-let attachedFiles=[];
+let attachedFiles=[],previewImageFile=null;
+function fileSizeLabel(n){return n<1024?n+' Б':n<1048576?(n/1024).toFixed(1)+' КБ':(n/1048576).toFixed(1)+' МБ'}
+function fileIconFor(name){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  if(['png','jpg','jpeg','gif','webp','heic'].includes(ext))return '▧';
+  if(['zip','jar','7z','rar'].includes(ext))return '▤';
+  if(['js','ts','jsx','tsx','html','css','json','py','java','kt','c','cpp'].includes(ext))return '</>';
+  if(['pdf'].includes(ext))return 'PDF';
+  if(['mp3','wav','ogg','m4a'].includes(ext))return '♫';
+  return 'FILE';
+}
 function updateFileNames(){
-  const el=$('#fileNames');el.style.display=attachedFiles.length?'block':'none';
-  el.textContent=attachedFiles.map(f=>f.name).join(' · ');
+  const el=$('#fileNames'),all=attachedFiles.concat(previewImageFile?[previewImageFile]:[]);
+  el.innerHTML='';el.style.display=all.length?'flex':'none';
+  all.forEach(file=>{
+    const card=document.createElement('div');card.className='fileCard';
+    const ico=document.createElement('div');ico.className='fileIcon';ico.textContent=fileIconFor(file.name);
+    const meta=document.createElement('div');meta.className='fileMeta';
+    const name=document.createElement('div');name.className='fileName';name.textContent=file.name;name.title=file.name;
+    const size=document.createElement('div');size.className='fileSize';size.textContent=fileSizeLabel(file.size);
+    const remove=document.createElement('button');remove.type='button';remove.className='fileRemove';remove.textContent='×';remove.setAttribute('aria-label','Удалить '+file.name);
+    remove.onclick=()=>{
+      if(previewImageFile===file){previewImageFile=null;clearImg()}
+      else attachedFiles=attachedFiles.filter(x=>x!==file);
+      updateFileNames();
+    };
+    meta.append(name,size);card.append(ico,meta,remove);el.appendChild(card);
+  });
 }
 async function extractFile(file){
   const name=file.name.toLowerCase(),limit=250000;
@@ -594,10 +624,7 @@ async function extractFile(file){
   }
   return '\n[Прикреплён файл '+file.name+', тип '+(file.type||'неизвестен')+', размер '+file.size+' байт. Его содержимое не было преобразовано в текст.]';
 }
-$('#pl').onclick=()=>$('#fi').click();
-$('#fi').onchange=e=>{attachedFiles.push(...Array.from(e.target.files||[]));e.target.value='';updateFileNames()};
-
-showNick();renderList();showHello();menu(false);
+showNick();renderList();showHello();
 let authOn=false;
 function initAuth(){
   if(authOn||!window.FB)return;authOn=true;
@@ -934,10 +961,14 @@ function readImg(file){
 }
 $('#pl').onclick=()=>$('#fi').click();
 $('#fi').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';
-  if(!f)return;
-  try{pimg=await readImg(f);$('#pi').src=pimg;$('#pv').style.display='block'}
-  catch(x){pimg=null;alert('Не удалось открыть это фото')}
+  const chosen=Array.from(e.target.files||[]);e.target.value='';
+  for(const file of chosen){
+    if(file.type.startsWith('image/')&&!previewImageFile){
+      try{pimg=await readImg(file);previewImageFile=file;$('#pi').src=pimg;$('#pv').style.display='block'}
+      catch(err){toast('Не удалось открыть '+file.name);}
+    }else attachedFiles.push(file);
+  }
+  updateFileNames();
 };
 $('#px').onclick=clearImg;
 $('#sd').onclick=send;$('#statusLine').onclick=()=>{$('#statusDetails').style.display=$('#statusDetails').style.display==='block'?'none':'block'};
