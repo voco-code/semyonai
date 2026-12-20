@@ -700,7 +700,8 @@ async function send(){
   const inp=$('#in');let text=inp.value.trim();const img=pimg,files=attachedFiles.slice();
   if((!text&&!img&&!files.length)||busy)return;
   if(!navigator.onLine){pend=true;showOff();return}
-  if(files.length){for(const f of files)text+='\n'+await extractFile(f);attachedFiles=[];updateFileNames()}
+  if(files.length){for(const f of files)text+='\n'+await extractFile(f)}
+  attachedFiles=[];previewImageFile=null;updateFileNames();
   inp.value='';clearImg();busy=true;
   if(!cur||!chats[cur]){
     cur='c'+Date.now();
