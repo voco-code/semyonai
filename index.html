@@ -141,12 +141,21 @@ header{padding-bottom:4px}
 #voice.listening{background:#b51f2b;border-color:#f44}
 #files{display:none}
 #fileNames{display:none;width:100%;flex-wrap:wrap;gap:8px;padding:4px 2px 2px;overflow:visible}
-.fileCard{display:flex;align-items:center;gap:9px;min-width:0;max-width:100%;padding:8px 10px;border:1px solid #343434;border-radius:12px;background:linear-gradient(135deg,#18263b,#101010 70%);box-shadow:inset 3px 0 #2585ff}
-.fileIcon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:#203d63;color:#b9d9ff;font-size:19px;font-weight:800}
-.fileMeta{min-width:0;display:flex;flex-direction:column;gap:3px}
-.fileName{max-width:min(58vw,300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:12px;font-weight:700}
-.fileSize{color:#9299a5;font-size:10px}
-.fileRemove{width:25px;height:25px;flex:none;border:0;border-radius:50%;background:#352126;color:#ff9a9a;font-size:17px;cursor:pointer}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.fileCard{position:relative;display:flex;flex-direction:column;gap:0;min-width:0;width:min(100%,310px);overflow:hidden;border:1px solid #343b49;border-radius:14px;background:#10141d;box-shadow:0 5px 18px #0008}
+.fileBanner{position:relative;display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 14px;overflow:hidden;background:linear-gradient(125deg,#173d70,#101827 70%)}
+.fileBanner:after{content:"";position:absolute;width:120px;height:120px;right:-28px;top:-48px;border:1px solid #ffffff22;border-radius:28px;transform:rotate(35deg);box-shadow:0 0 0 12px #ffffff08,0 0 0 24px #ffffff05}
+.fileCard[data-kind="image"] .fileBanner{background:linear-gradient(125deg,#553b86,#17152b 75%)}
+.fileCard[data-kind="archive"] .fileBanner{background:linear-gradient(125deg,#79501b,#21180c 75%)}
+.fileCard[data-kind="code"] .fileBanner{background:linear-gradient(125deg,#155b59,#0b1d20 75%)}
+.fileCard[data-kind="document"] .fileBanner{background:linear-gradient(125deg,#254f8c,#101a2c 75%)}
+.fileCard[data-kind="audio"] .fileBanner{background:linear-gradient(125deg,#713c76,#211326 75%)}
+.fileIcon{position:relative;z-index:1;width:44px;height:44px;flex:none;display:grid;place-items:center;border:1px solid #ffffff25;border-radius:12px;background:#ffffff16;color:#fff;font-size:17px;font-weight:850;backdrop-filter:blur(5px)}
+.fileMeta{position:relative;z-index:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.fileName{max-width:min(58vw,250px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:12px;font-weight:750}
+.fileSize{color:#d0d8e5;font-size:10px}
+.fileFoot{padding:7px 11px;color:#9ca9bc;font-size:10px;letter-spacing:1.2px;font-weight:800;text-transform:uppercase}
+.fileRemove{position:absolute;z-index:3;right:8px;top:8px;width:27px;height:27px;flex:none;border:1px solid #ffffff35;border-radius:50%;background:#10131dcc;color:#fff;font-size:18px;line-height:1;cursor:pointer;touch-action:manipulation}
 #modelPick{flex:0 1 116px;width:116px;min-width:76px;max-width:116px;height:42px;background:#171717;color:#e8e8e8;border:1px solid #333;border-radius:12px;padding:0 7px;font-size:11px;outline:none}
 .bar{gap:7px}
 .bar input{flex:1 1 90px}
@@ -587,22 +596,36 @@ function fileIconFor(name){
   if(['mp3','wav','ogg','m4a'].includes(ext))return '♫';
   return 'FILE';
 }
+function fileKindFor(name){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  if(['png','jpg','jpeg','gif','webp','heic','bmp','svg'].includes(ext))return 'image';
+  if(['zip','jar','7z','rar','vscode'].includes(ext))return 'archive';
+  if(['js','ts','jsx','tsx','html','htm','css','json','py','java','kt','c','cpp','h','hpp','cs','php','rb','go','rs','sql','sh','bat','yml','yaml','toml','gradle'].includes(ext))return 'code';
+  if(['pdf','doc','docx','txt','md','rtf','csv','xls','xlsx','ppt','pptx'].includes(ext))return 'document';
+  if(['mp3','wav','ogg','m4a','aac','flac'].includes(ext))return 'audio';
+  return 'file';
+}
 function updateFileNames(){
   const el=$('#fileNames'),all=attachedFiles.concat(previewImageFile?[previewImageFile]:[]);
   el.innerHTML='';el.style.display=all.length?'flex':'none';
   all.forEach(file=>{
-    const card=document.createElement('div');card.className='fileCard';
+    const kind=fileKindFor(file.name),card=document.createElement('div');
+    card.className='fileCard';card.dataset.kind=kind;
+    const banner=document.createElement('div');banner.className='fileBanner';
     const ico=document.createElement('div');ico.className='fileIcon';ico.textContent=fileIconFor(file.name);
     const meta=document.createElement('div');meta.className='fileMeta';
     const name=document.createElement('div');name.className='fileName';name.textContent=file.name;name.title=file.name;
     const size=document.createElement('div');size.className='fileSize';size.textContent=fileSizeLabel(file.size);
     const remove=document.createElement('button');remove.type='button';remove.className='fileRemove';remove.textContent='×';remove.setAttribute('aria-label','Удалить '+file.name);
-    remove.onclick=()=>{
+    remove.addEventListener('click',e=>{
+      e.preventDefault();e.stopPropagation();
       if(previewImageFile===file){previewImageFile=null;clearImg()}
       else attachedFiles=attachedFiles.filter(x=>x!==file);
       updateFileNames();
-    };
-    meta.append(name,size);card.append(ico,meta,remove);el.appendChild(card);
+    });
+    const foot=document.createElement('div');foot.className='fileFoot';
+    foot.textContent=({image:'IMAGE FILE',archive:'ARCHIVE FILE',code:'CODE FILE',document:'DOCUMENT',audio:'AUDIO FILE',file:'ATTACHED FILE'})[kind];
+    meta.append(name,size);banner.append(ico,meta);card.append(banner,foot,remove);el.appendChild(card);
   });
 }
 async function extractFile(file){
@@ -700,25 +723,39 @@ async function send(){
   const inp=$('#in');let text=inp.value.trim();const img=pimg,files=attachedFiles.slice();
   if((!text&&!img&&!files.length)||busy)return;
   if(!navigator.onLine){pend=true;showOff();return}
-  if(files.length){for(const f of files)text+='\n'+await extractFile(f)}
-  attachedFiles=[];previewImageFile=null;updateFileNames();
-  inp.value='';clearImg();busy=true;
-  if(!cur||!chats[cur]){
-    cur='c'+Date.now();
-    chats[cur]={id:cur,title:text.slice(0,40)||'Фото',m:[],t:Date.now()};
+  busy=true;
+  let ld=null,statusTimer=null,id=null,c=null;
+  try{
+    if(files.length){for(const f of files)text+='\n'+await extractFile(f)}
+    attachedFiles=[];previewImageFile=null;updateFileNames();
+    inp.value='';clearImg();
+    if(!cur||!chats[cur]){
+      cur='c'+Date.now();
+      chats[cur]={id:cur,title:text.slice(0,40)||'Фото',m:[],t:Date.now()};
+    }
+    id=cur;c=chats[id];
+    c.m.push(img?{r:'user',t:text,i:img}:{r:'user',t:text});c.t=Date.now();save();renderList();showHello();
+    bubble('user',text,false,null,img);
+    ld=loader();$('#statusLine').style.display='flex';$('#statusText').textContent='Думаю...';$('#statusDetails').style.display='none';$('#statusDetails').textContent='Начинаю работу...';
+    const statusSteps=['Думаю...','Анализирую запрос...','Продумываю качество...','Создаю ответ...'];let si=0;
+    statusTimer=setInterval(()=>{$('#statusText').textContent=statusSteps[++si%statusSteps.length];$('#statusDetails').textContent+='\n'+statusSteps[si%statusSteps.length]},1800);
+    const ans=await ask(c.m);
+    clearInterval(statusTimer);statusTimer=null;$('#statusLine').style.display='none';$('#statusDetails').style.display='none';
+    if(ld){clearInterval(ld.t);ld.remove();ld=null}
+    c.m.push(ans.e?{r:'bot',t:ans.t,e:ans.e,x:ans.x}:{r:'bot',t:ans.t});c.t=Date.now();save();
+    if(ans.e&&/сеть\/таймаут/.test(ans.e))checkNet().then(ok=>{if(!ok)showOff()});
+    if(cur===id)await bubble('bot',ans.t,true,ans.e);
+    if(text&&!img)learn(text);
+  }catch(err){
+    console.error('Ошибка отправки сообщения',err);
+    if(c&&id){c.m.push({r:'bot',t:'Не удалось завершить запрос. Попробуй ещё раз.',e:String(err&&err.message||err)});save()}
+    toast('Ошибка. Кнопки снова доступны — попробуй отправить ещё раз.');
+  }finally{
+    if(statusTimer)clearInterval(statusTimer);
+    $('#statusLine').style.display='none';$('#statusDetails').style.display='none';
+    if(ld){clearInterval(ld.t);ld.remove()}
+    busy=false;
   }
-  const id=cur,c=chats[id];
-  c.m.push(img?{r:'user',t:text,i:img}:{r:'user',t:text});c.t=Date.now();save();renderList();showHello();
-  bubble('user',text,false,null,img);
-  const ld=loader();$('#statusLine').style.display='flex';$('#statusText').textContent='Думаю...';$('#statusDetails').style.display='none';$('#statusDetails').textContent='Начинаю работу...';
-  const statusSteps=['Думаю...','Анализирую запрос...','Продумываю качество...','Создаю ответ...'];let si=0;const statusTimer=setInterval(()=>{$('#statusText').textContent=statusSteps[++si%statusSteps.length];$('#statusDetails').textContent+='\n'+statusSteps[si%statusSteps.length]},1800);
-  const ans=await ask(c.m);clearInterval(statusTimer);$('#statusLine').style.display='none';$('#statusDetails').style.display='none';
-  clearInterval(ld.t);ld.remove();
-  c.m.push(ans.e?{r:'bot',t:ans.t,e:ans.e,x:ans.x}:{r:'bot',t:ans.t});c.t=Date.now();save();
-  if(ans.e&&/сеть\/таймаут/.test(ans.e))checkNet().then(ok=>{if(!ok)showOff()});
-  if(cur===id)await bubble('bot',ans.t,true,ans.e);
-  busy=false;
-  if(text&&!img)learn(text);
 }
 
 function toContents(msgs){
